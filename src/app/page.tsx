@@ -63,8 +63,8 @@ export default function Home() {
                     <UploadCloud className="h-10 w-10 text-primary" />
                   </div>
                 </div>
-                <h3 className="text-lg font-bold">1. Provide Content</h3>
-                <p className="text-sm text-muted-foreground">Simply paste your text content directly into the application.</p>
+                <h3 className="text-lg font-bold">1. Upload a File</h3>
+                <p className="text-sm text-muted-foreground">Upload a document, and our AI will do the rest.</p>
               </div>
               <div className="grid gap-1 text-center">
                 <div className="flex justify-center items-center mb-4">

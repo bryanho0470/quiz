@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, type FormEvent } from "react";
+import { useState, useMemo, type FormEvent, useRef, ChangeEvent } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { generateQuizAction, getFeedbackAction } from "@/app/actions";
 import type { ParsedQuiz, QuizQuestion } from "@/types/quiz";
@@ -8,9 +8,8 @@ import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Loader2, BookText, HelpCircle, CheckCircle2, XCircle, ArrowLeft, Lightbulb, Trophy } from "lucide-react";
+import { Loader2, BookText, HelpCircle, CheckCircle2, XCircle, ArrowLeft, Lightbulb, Trophy, UploadCloud, FileText } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -19,12 +18,78 @@ import { Badge } from "@/components/ui/badge";
 type QuizFlowState = "generate" | "generating" | "taking" | "submitting" | "results";
 
 function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string) => void, isGenerating: boolean }) {
-  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const selectedFile = e.target.files?.[0];
+    if (selectedFile) {
+      if (selectedFile.size > 5 * 1024 * 1024) { // 5MB limit
+        toast({
+          variant: "destructive",
+          title: "File too large",
+          description: "Please upload a file smaller than 5MB.",
+        });
+        return;
+      }
+      setFile(selectedFile);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        const droppedFile = e.dataTransfer.files[0];
+        if (droppedFile.size > 5 * 1024 * 1024) { // 5MB limit
+            toast({
+              variant: "destructive",
+              title: "File too large",
+              description: "Please upload a file smaller than 5MB.",
+            });
+            return;
+        }
+      setFile(droppedFile);
+    }
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onGenerate(text);
+    if (!file) {
+        toast({
+            variant: "destructive",
+            title: "No file selected",
+            description: "Please upload a file to generate a quiz.",
+        });
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (readEvent) => {
+      const text = readEvent.target?.result as string;
+      if (text.length < 50) {
+        toast({
+            variant: "destructive",
+            title: "Content too short",
+            description: "The file content must be at least 50 characters long.",
+        });
+        return;
+      }
+      onGenerate(text);
+    };
+    reader.onerror = () => {
+        toast({
+            variant: "destructive",
+            title: "Error reading file",
+            description: "Could not read the selected file.",
+        });
+    }
+    reader.readAsText(file);
   };
+  
+  const triggerFileSelect = () => fileInputRef.current?.click();
+
 
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-lg">
@@ -33,27 +98,41 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string
           <BookText className="w-6 h-6" /> Create a New Quiz
         </CardTitle>
         <CardDescription>
-          Paste your text below to generate a quiz. For best results, use text with clear facts and information.
+          Upload a text file to generate a quiz. For best results, use files with clear facts and information.
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent>
-          <div className="grid w-full gap-2">
-            <Label htmlFor="text" className="font-semibold">Your Text</Label>
-            <Textarea
-              id="text"
-              placeholder="Paste your content here... (minimum 50 characters)"
-              rows={15}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              required
-              minLength={50}
-              className="text-base"
-            />
+            <div 
+                className="border-2 border-dashed border-muted-foreground/30 rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors"
+                onClick={triggerFileSelect}
+                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onDrop={handleDrop}
+            >
+                <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept=".txt, .md, .text"
+                />
+                {!file ? (
+                    <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                        <UploadCloud className="w-10 h-10" />
+                        <p className="font-semibold">Click to upload or drag and drop</p>
+                        <p className="text-xs">TXT, MD, or TEXT files (max 5MB)</p>
+                    </div>
+                ) : (
+                    <div className="flex flex-col items-center gap-2 text-foreground">
+                        <FileText className="w-10 h-10 text-primary" />
+                        <p className="font-semibold">File selected:</p>
+                        <p className="text-sm">{file.name}</p>
+                    </div>
+                )}
           </div>
         </CardContent>
         <CardFooter>
-          <Button type="submit" className="w-full" disabled={isGenerating || text.length < 50}>
+          <Button type="submit" className="w-full" disabled={isGenerating || !file}>
             {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Generate Quiz
           </Button>
