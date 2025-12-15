@@ -44,6 +44,8 @@ const provideFeedbackPrompt = ai.definePrompt({
 
   For each question, you will determine if the user's answer was correct. Then, you will provide a short explanation of why the answer was correct or incorrect.
 
+  Make sure your response includes the user's answer, the correct answer, and an explanation for each question.
+
   Here are the quiz questions and answers:
   {{#each quizQuestions}}
     Question: {{this.question}}
