@@ -3,63 +3,86 @@ import type { QuizQuestion, ParsedQuiz } from '@/types/quiz';
 export function parseQuizText(text: string): ParsedQuiz | null {
   try {
     const questions: QuizQuestion[] = [];
-    // Split by variations of question numbering, e.g., "1.", "1)", "Question 1:"
-    // This regex looks for a new line followed by a question marker.
-    const questionBlocks = text.trim().split(/\n\s*\n*(?=(?:Question \d+|\d+)[.)])/);
+    
+    // 1. Pre-process text: Normalize line endings
+    const cleanText = text.replace(/\r\n/g, '\n');
+
+    // 2. Split into blocks using a lookahead for Question Numbers.
+    // Matches "1.", "1)", "Q1.", "Question 1:" followed by a space or newline
+    const questionBlocks = cleanText.split(/\n\s*(?=(?:Question\s+|Q)?\d+[\.\):]\s+)/i);
 
     questionBlocks.forEach((block) => {
-      if (block.trim() === '') return;
+      if (!block.trim()) return;
 
-      const lines = block.trim().split('\n');
-      if (lines.length < 2) return;
+      const lines = block.split('\n').map(l => l.trim()).filter(l => l !== '');
+      if (lines.length === 0) return;
 
-      // Extract question text, removing the number/prefix
-      const questionMatch = lines[0].match(/^(?:Question \d+|\d+)[.)]?\s*(.*)/);
-      const questionText = questionMatch ? questionMatch[1].trim() : lines[0].trim();
-
+      // Variables to hold parsed data
+      let questionBuffer: string[] = [];
       const options: { [key: string]: string } = {};
       let correctAnswer = '';
+      let currentOptionKey: string | null = null;
 
-      // More robust regex for options and answers
-      const optionRegex = /^\s*([A-Da-d])[.)]\s+(.*)/;
-      const answerRegex = /(?:Correct Answer|Answer):\s*([A-Da-d])/i;
+      // Regex Definitions
+      // Detects start of a question number (to clean it from the first line)
+      const questionPrefixRegex = /^(?:Question\s+|Q)?\d+[\.\):]\s*/i;
+      // Detects options like "A.", "a)", "(A)"
+      const optionRegex = /^\(?([A-F])\)?[.::)]\s+(.*)/i;
+      // Detects explicit answer lines
+      const answerRegex = /^(?:Correct Answer|Answer|Ans):\s*([A-F])/i;
 
-      lines.slice(1).forEach(line => {
-        const trimmedLine = line.trim();
-        const optionMatch = trimmedLine.match(optionRegex);
+      // 3. State-based parsing loop
+      lines.forEach((line, index) => {
+        // A. Check for Explicit Answer line first
+        const answerMatch = line.match(answerRegex);
+        if (answerMatch) {
+          correctAnswer = answerMatch[1].toUpperCase();
+          return;
+        }
+
+        // B. Check for Option start
+        const optionMatch = line.match(optionRegex);
         if (optionMatch) {
           const key = optionMatch[1].toUpperCase();
-          const value = optionMatch[2].trim();
-          // Prevent hallucinated options like "E. All of the above" if only A-D are present
-          if (key.match(/[A-D]/)) {
-            options[key] = value;
+          let value = optionMatch[2].trim();
+          
+          // Check for asterisk indicating correct answer inline (e.g., "A. Paris *")
+          if (value.endsWith('*') || line.includes('*')) {
+             correctAnswer = key;
+             value = value.replace(/\*/g, '').trim();
           }
+
+          options[key] = value;
+          currentOptionKey = key;
+          return;
         }
 
-        const answerMatch = trimmedLine.match(answerRegex);
-        if (answerMatch) {
-          correctAnswer = answerMatch[1].trim().toUpperCase();
+        // C. Handling Multiline Content
+        if (currentOptionKey) {
+          // If we already have an option key, this line is likely a continuation of that option
+          // Unless it looks like a new question (which shouldn't happen due to block splitting)
+          options[currentOptionKey] += ` ${line}`;
+        } else {
+          // If no option started yet, this is part of the Question Text
+          // Remove the numbering prefix only from the very first line
+          if (index === 0) {
+            questionBuffer.push(line.replace(questionPrefixRegex, ''));
+          } else {
+            questionBuffer.push(line);
+          }
         }
       });
-      
-      // If correct answer is not found in a dedicated line, check if it's marked in the options
-      if (!correctAnswer) {
-          for (const line of lines.slice(1)) {
-              if (line.includes('*')) {
-                  const optionMatch = line.match(optionRegex);
-                  if (optionMatch) {
-                      correctAnswer = optionMatch[1].toUpperCase();
-                      // Clean up the option text from the indicator
-                      options[correctAnswer] = options[correctAnswer]?.replace('*', '').trim();
-                  }
-              }
-          }
-      }
 
-      if (questionText && Object.keys(options).length >= 2 && correctAnswer) {
+      const finalQuestionText = questionBuffer.join(' ').trim();
+
+      // 4. Fallback: If no explicit answer found, check if an asterisk was missed in earlier regex logic
+      // (This is covered by the inline check above, but safely retained if logic changes)
+      
+      // 5. Validation: Needs Text, >1 Option, and an Answer
+      if (finalQuestionText && Object.keys(options).length >= 2 && correctAnswer) {
         questions.push({
           id: questions.length + 1,
-          question: questionText,
+          question: finalQuestionText,
           options,
           correctAnswer,
         });
@@ -67,7 +90,7 @@ export function parseQuizText(text: string): ParsedQuiz | null {
     });
 
     if (questions.length === 0) {
-        console.error("Failed to parse any questions from text:", text);
+        console.warn("Parser found blocks but failed to validate any questions.");
         return null;
     }
 

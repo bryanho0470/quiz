@@ -2,8 +2,31 @@
 
 import { generateQuizFromFile, GenerateQuizFromFileInput } from '@/ai/flows/generate-quiz-from-file';
 import { provideFeedback, ProvideFeedbackInput } from '@/ai/flows/provide-feedback-on-quiz-answers';
+import { extractTextFromFile, ExtractTextFromFileInput } from '@/ai/flows/extract-text-from-file';
 import { parseQuizText } from '@/lib/quiz-parser';
 import type { ParsedQuiz, QuizQuestion } from '@/types/quiz';
+
+
+export async function extractTextAction(
+  input: ExtractTextFromFileInput
+): Promise<{ text: string | null; error?: string }> {
+  try {
+    if (!input.fileDataUri) {
+        return { text: null, error: 'Please provide a file.' };
+    }
+
+    const result = await extractTextFromFile(input);
+    if (!result.text) {
+      return { text: null, error: 'Failed to extract text. The AI model did not return any content.' };
+    }
+    
+    return { text: result.text };
+  } catch (error) {
+    console.error('Error in extractTextAction:', error);
+    const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred while extracting text.';
+    return { text: null, error: errorMessage };
+  }
+}
 
 export async function generateQuizAction(
   input: GenerateQuizFromFileInput
