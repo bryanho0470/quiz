@@ -11,7 +11,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import pdf from 'pdf-parse';
 
-export const ExtractTextFromFileInputSchema = z.object({
+const ExtractTextFromFileInputSchema = z.object({
   fileDataUri: z
     .string()
     .describe(
@@ -21,7 +21,7 @@ export const ExtractTextFromFileInputSchema = z.object({
 
 export type ExtractTextFromFileInput = z.infer<typeof ExtractTextFromFileInputSchema>;
 
-export const ExtractTextFromFileOutputSchema = z.object({
+const ExtractTextFromFileOutputSchema = z.object({
   text: z.string().describe('The extracted text from the file.'),
 });
 

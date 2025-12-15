@@ -1,8 +1,8 @@
 'use server';
 
-import { generateQuizFromFile, GenerateQuizFromFileInput } from '@/ai/flows/generate-quiz-from-file';
-import { provideFeedback, ProvideFeedbackInput } from '@/ai/flows/provide-feedback-on-quiz-answers';
-import { extractTextFromFile, ExtractTextFromFileInput } from '@/ai/flows/extract-text-from-file';
+import { generateQuizFromFile, type GenerateQuizFromFileInput } from '@/ai/flows/generate-quiz-from-file';
+import { provideFeedback, type ProvideFeedbackInput } from '@/ai/flows/provide-feedback-on-quiz-answers';
+import { extractTextFromFile, type ExtractTextFromFileInput } from '@/ai/flows/extract-text-from-file';
 import { parseQuizText } from '@/lib/quiz-parser';
 import type { ParsedQuiz, QuizQuestion } from '@/types/quiz';
 
