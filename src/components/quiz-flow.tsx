@@ -25,11 +25,11 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (fileDataUri:
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     if (selectedFile) {
-      if (selectedFile.size > 5 * 1024 * 1024) { // 5MB limit
+      if (selectedFile.size > 10 * 1024 * 1024) { // 10MB limit
         toast({
           variant: "destructive",
           title: "File too large",
-          description: "Please upload a file smaller than 5MB.",
+          description: "Please upload a file smaller than 10MB.",
         });
         return;
       }
@@ -42,11 +42,11 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (fileDataUri:
     e.stopPropagation();
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
         const droppedFile = e.dataTransfer.files[0];
-        if (droppedFile.size > 5 * 1024 * 1024) { // 5MB limit
+        if (droppedFile.size > 10 * 1024 * 1024) { // 10MB limit
             toast({
               variant: "destructive",
               title: "File too large",
-              description: "Please upload a file smaller than 5MB.",
+              description: "Please upload a file smaller than 10MB.",
             });
             return;
         }
@@ -112,7 +112,7 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (fileDataUri:
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                         <UploadCloud className="w-10 h-10" />
                         <p className="font-semibold">Click to upload or drag and drop</p>
-                        <p className="text-xs">TXT, PDF, or Image files (max 5MB)</p>
+                        <p className="text-xs">TXT, PDF, or Image files (max 10MB)</p>
                     </div>
                 ) : (
                     <div className="flex flex-col items-center gap-2 text-foreground">
@@ -291,13 +291,12 @@ export function QuizFlow() {
 
     const feedbackInput = {
       quizQuestions: quiz.questions.map(q => ({
-        ...q,
+        question: q.question,
         correctAnswer: `${q.correctAnswer}. ${q.options[q.correctAnswer]}`,
         userAnswer: answers[q.id] ? `${answers[q.id]}. ${q.options[answers[q.id]]}` : 'Not answered',
       }))
     };
     
-    // @ts-ignore
     const { feedback, error } = await getFeedbackAction(feedbackInput);
     
     if (error || !feedback) {
