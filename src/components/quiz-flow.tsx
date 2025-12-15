@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 
 type QuizFlowState = "generate" | "generating" | "taking" | "submitting" | "results";
 
-function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string) => void, isGenerating: boolean }) {
+function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (fileDataUri: string) => void, isGenerating: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -67,16 +67,8 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string
 
     const reader = new FileReader();
     reader.onload = (readEvent) => {
-      const text = readEvent.target?.result as string;
-      if (text.length < 50) {
-        toast({
-            variant: "destructive",
-            title: "Content too short",
-            description: "The file content must be at least 50 characters long.",
-        });
-        return;
-      }
-      onGenerate(text);
+      const fileDataUri = readEvent.target?.result as string;
+      onGenerate(fileDataUri);
     };
     reader.onerror = () => {
         toast({
@@ -85,7 +77,7 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string
             description: "Could not read the selected file.",
         });
     }
-    reader.readAsText(file);
+    reader.readAsDataURL(file);
   };
   
   const triggerFileSelect = () => fileInputRef.current?.click();
@@ -98,7 +90,7 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string
           <BookText className="w-6 h-6" /> Create a New Quiz
         </CardTitle>
         <CardDescription>
-          Upload a text file to generate a quiz. For best results, use files with clear facts and information.
+          Upload a text, PDF, or image file to generate a quiz. For best results, use files with clear facts and information.
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
@@ -114,13 +106,13 @@ function QuizGenerator({ onGenerate, isGenerating }: { onGenerate: (text: string
                     ref={fileInputRef}
                     onChange={handleFileChange}
                     className="hidden"
-                    accept=".txt, .md, .text"
+                    accept=".txt,.md,.text,.pdf,.png,.jpg,.jpeg,.webp"
                 />
                 {!file ? (
                     <div className="flex flex-col items-center gap-2 text-muted-foreground">
                         <UploadCloud className="w-10 h-10" />
                         <p className="font-semibold">Click to upload or drag and drop</p>
-                        <p className="text-xs">TXT, MD, or TEXT files (max 5MB)</p>
+                        <p className="text-xs">TXT, PDF, or Image files (max 5MB)</p>
                     </div>
                 ) : (
                     <div className="flex flex-col items-center gap-2 text-foreground">
@@ -277,14 +269,14 @@ export function QuizFlow() {
   const [quizResults, setQuizResults] = useState<QuizQuestion[] | null>(null);
   const { toast } = useToast();
 
-  const handleGenerate = async (text: string) => {
+  const handleGenerate = async (fileDataUri: string) => {
     setFlowState("generating");
-    const { quiz: generatedQuiz, error } = await generateQuizAction({ text });
+    const { quiz: generatedQuiz, error } = await generateQuizAction({ fileDataUri });
     if (error || !generatedQuiz) {
       toast({
         variant: "destructive",
         title: "Generation Failed",
-        description: error || "Could not generate a quiz from the provided text.",
+        description: error || "Could not generate a quiz from the provided file.",
       });
       setFlowState("generate");
     } else {

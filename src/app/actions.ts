@@ -1,19 +1,19 @@
 'use server';
 
-import { generateQuizFromText, GenerateQuizFromTextInput } from '@/ai/flows/generate-quiz-from-text';
+import { generateQuizFromFile, GenerateQuizFromFileInput } from '@/ai/flows/generate-quiz-from-file';
 import { provideFeedback, ProvideFeedbackInput } from '@/ai/flows/provide-feedback-on-quiz-answers';
 import { parseQuizText } from '@/lib/quiz-parser';
 import type { ParsedQuiz, QuizQuestion } from '@/types/quiz';
 
 export async function generateQuizAction(
-  input: GenerateQuizFromTextInput
+  input: GenerateQuizFromFileInput
 ): Promise<{ quiz: ParsedQuiz | null; error?: string }> {
   try {
-    if (!input.text || input.text.trim().length < 50) {
-      return { quiz: null, error: 'Please provide a text with at least 50 characters.' };
+    if (!input.fileDataUri) {
+        return { quiz: null, error: 'Please provide a file.' };
     }
-    
-    const result = await generateQuizFromText(input);
+
+    const result = await generateQuizFromFile(input);
     if (!result.quiz) {
       return { quiz: null, error: 'Failed to generate quiz. The AI model did not return any content.' };
     }
